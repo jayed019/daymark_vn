@@ -1,110 +1,75 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f6b57">
-  <meta name="description" content="Daymark — plan your day with clarity.">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css">
-  <title>Daymark — Plan with clarity</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b14"><meta name="description" content="Daymark — Make every day count.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/daymark-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css">
+<title>Daymark — Make every day count</title>
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="Daymark home"><span class="brand-mark">D</span><span>daymark</span></a>
-      <div class="side-label">WORKSPACE</div>
-      <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-item active" data-view="home"><span>⌂</span> Overview</button>
-        <button class="nav-item" data-view="tasks"><span>▤</span> My tasks <b id="navOpenCount">0</b></button>
-        <button class="nav-item" data-view="calendar"><span>▦</span> Calendar</button>
-        <button class="nav-item" data-view="insights"><span>◷</span> Insights</button>
-      </nav>
-      <div class="side-label project-label">PROJECTS <button id="addProjectBtn" title="Add project">＋</button></div>
-      <div id="projectNav" class="project-nav"></div>
-      <div class="sidebar-bottom">
-        <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
-        <div class="profile"><div class="avatar">D</div><div><strong>My workspace</strong><small>Personal plan</small></div></div>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#home" data-nav="home"><img src="assets/daymark-symbol.svg" alt="" class="brand-symbol"><span>daymark</span></a>
+    <p class="nav-caption">WORKSPACE</p>
+    <nav class="side-nav">
+      <button class="nav-item active" data-view="home"><span>⌂</span>Overview</button>
+      <button class="nav-item" data-view="tasks"><span>☷</span>Tasks <b id="navTaskCount">0</b></button>
+      <button class="nav-item" data-view="calendar"><span>▦</span>Calendar</button>
+      <button class="nav-item" data-view="focus"><span>◷</span>Focus mode</button>
+      <button class="nav-item" data-view="goals"><span>◎</span>Goals</button>
+      <button class="nav-item" data-view="habits"><span>✳</span>Habits</button>
+      <button class="nav-item" data-view="insights"><span>▥</span>Insights</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item" data-view="profile"><span>♙</span>Profile</button>
+      <button class="nav-item" data-view="settings"><span>⚙</span>Settings</button>
+      <div class="workspace-user"><div class="avatar">D</div><div><strong>My workspace</strong><small>Personal space</small></div></div>
+    </div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar">
+      <button class="icon-button mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+      <div class="crumb">DAYMARK <span>/</span> <strong id="pageCrumb">Overview</strong></div>
+      <div class="top-actions"><button class="icon-button" id="searchOpen" aria-label="Search">⌕</button><button class="icon-button" id="themeToggle" aria-label="Toggle theme">◐</button><button class="avatar avatar-button" data-view="profile" aria-label="Profile">D</button></div>
+    </header>
+
+    <section class="page" id="page-home">
+      <div class="hero-card"><div class="hero-copy"><p class="eyebrow">YOUR DAY, IN FOCUS</p><h1 id="greeting">Make today count.</h1><p>Small steps. Meaningful progress.</p><button class="primary-button" id="heroAdd">＋ Create a task</button></div><div class="hero-art" aria-hidden="true"><div class="sun"></div><div class="mountain mountain-back"></div><div class="mountain mountain-front"></div><span class="hero-star">✦</span></div></div>
+      <div class="section-heading"><div><p class="eyebrow">YOUR OVERVIEW</p><h2>Today at a glance</h2></div><span class="date-chip" id="todayDate"></span></div>
+      <div class="stats-grid">
+        <article class="stat-card"><span class="stat-label">Tasks today</span><strong id="todayCount">0</strong><small>Scheduled for today</small><span class="stat-icon">☷</span></article>
+        <article class="stat-card"><span class="stat-label">Completed</span><strong id="completedCount">0</strong><small>One step forward</small><span class="stat-icon green">✓</span></article>
+        <article class="stat-card"><span class="stat-label">Still to do</span><strong id="remainingCount">0</strong><small>Keep your momentum</small><span class="stat-icon amber">◷</span></article>
+        <article class="stat-card"><span class="stat-label">Daily progress</span><strong id="dailyPercent">0%</strong><div class="progress-track"><i id="dailyBar"></i></div><small>Today's completion</small></article>
       </div>
-    </aside>
+      <div class="dashboard-grid">
+        <section class="surface-card"><div class="card-heading"><div><p class="eyebrow">YOUR PRIORITIES</p><h2>Focus on what matters</h2></div><button class="text-button" data-view="tasks">All tasks →</button></div><div id="priorityTasks" class="task-list"></div></section>
+        <section class="surface-card progress-card"><div class="card-heading"><div><p class="eyebrow">DAILY MOMENTUM</p><h2>Your progress</h2></div><span class="sparkle">✦</span></div><div class="progress-ring" id="progressRing"><div><strong id="ringValue">0%</strong><small>complete</small></div></div><p class="muted center" id="progressCaption">Start with one small task.</p><button class="secondary-button full-width" data-view="focus">Enter focus mode →</button></section>
+      </div>
+      <section class="surface-card quick-add-card"><div class="card-heading"><div><p class="eyebrow">QUICK CAPTURE</p><h2>Get it out of your head</h2></div></div><form id="quickAddForm" class="quick-add-form"><input id="quickTaskInput" maxlength="200" placeholder="What needs doing?" aria-label="New task title" required><button class="primary-button">＋ Add task</button></form></section>
+    </section>
 
-    <main class="main">
-      <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
-        <div class="breadcrumb">Workspace <span>/</span> <strong id="crumb">Overview</strong></div>
-        <div class="top-actions">
-          <button class="icon-btn" id="themeBtn" title="Toggle theme">◐</button>
-          <button class="icon-btn" id="langBtn" title="Switch language">বাং</button>
-          <button class="avatar small-avatar" id="profileBtn" title="Workspace">D</button>
-        </div>
-      </header>
+    <section class="page hidden" id="page-tasks"><div class="page-title-row"><div><p class="eyebrow">YOUR WORKSPACE</p><h1>My tasks</h1><p class="muted">Keep everything moving, one task at a time.</p></div><button class="primary-button" id="newTaskButton">＋ New task</button></div><div class="task-toolbar"><div class="filter-pills" id="taskFilters"><button class="selected" data-filter="all">All <b id="allCount">0</b></button><button data-filter="today">Today</button><button data-filter="upcoming">Upcoming</button><button data-filter="completed">Completed</button></div><div class="toolbar-controls"><input id="taskSearch" type="search" placeholder="Search tasks"><select id="taskSort" aria-label="Sort tasks"><option value="due">Due date</option><option value="priority">Priority</option><option value="newest">Newest</option></select></div></div><div id="tasksList" class="surface-card task-list large-task-list"></div></section>
 
-      <section class="page" id="page-home">
-        <div class="welcome-row">
-          <div><p class="eyebrow" id="todayLabel">YOUR DAY, IN FOCUS</p><h1>Good day. <span class="wave">✦</span></h1><p class="muted">A little progress each day adds up.</p></div>
-          <button class="primary-btn" id="quickAddBtn">＋ <span>New task</span></button>
-        </div>
-        <div class="stats-grid">
-          <article class="stat-card"><div class="stat-top"><span>Total tasks</span><span class="stat-icon">▤</span></div><strong id="totalStat">0</strong><small class="muted">Across your workspace</small></article>
-          <article class="stat-card"><div class="stat-top"><span>Completed</span><span class="stat-icon green">✓</span></div><strong id="doneStat">0</strong><small class="muted">Tasks finished</small></article>
-          <article class="stat-card"><div class="stat-top"><span>In progress</span><span class="stat-icon amber">◷</span></div><strong id="openStat">0</strong><small class="muted">Still on your list</small></article>
-          <article class="stat-card progress-stat"><div class="stat-top"><span>Completion rate</span><span class="stat-icon">↗</span></div><strong id="rateStat">0%</strong><div class="progress-track"><i id="rateBar"></i></div></article>
-        </div>
-        <div class="content-grid">
-          <section class="panel task-panel">
-            <div class="panel-heading"><div><h2>Priority tasks</h2><p class="muted">The important things to focus on.</p></div><button class="text-btn" data-goto="tasks">View all →</button></div>
-            <div id="priorityList" class="task-list"></div>
-          </section>
-          <section class="panel focus-panel">
-            <div class="panel-heading"><div><h2>Today’s focus</h2><p class="muted">Your daily progress.</p></div><span class="focus-spark">✦</span></div>
-            <div class="focus-ring" id="focusRing"><div><strong id="focusPercent">0%</strong><small>completed</small></div></div>
-            <p class="focus-caption" id="focusCaption">Start with one small task.</p>
-            <button class="secondary-btn full" data-goto="tasks">Open my tasks</button>
-          </section>
-        </div>
-      </section>
+    <section class="page hidden" id="page-calendar"><div class="page-title-row"><div><p class="eyebrow">PLAN AHEAD</p><h1>Calendar</h1><p class="muted">Make space for what matters.</p></div><button class="primary-button" id="calendarAdd">＋ New task</button></div><div class="calendar-layout"><section class="surface-card calendar-card"><div class="calendar-header"><button class="icon-button" id="prevMonth">‹</button><h2 id="monthTitle"></h2><button class="icon-button" id="nextMonth">›</button></div><div class="calendar-grid" id="calendarGrid"></div></section><section class="surface-card selected-day-card"><p class="eyebrow">YOUR SCHEDULE</p><h2 id="selectedDateTitle">Selected day</h2><div id="selectedDayTasks" class="task-list"></div></section></div></section>
 
-      <section class="page hidden" id="page-tasks">
-        <div class="page-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h1>My tasks</h1><p class="muted">Keep everything moving, one task at a time.</p></div><button class="primary-btn" id="addTaskBtn">＋ New task</button></div>
-        <div class="toolbar"><div class="tabs" id="taskFilters"><button class="selected" data-filter="all">All</button><button data-filter="today">Today</button><button data-filter="upcoming">Upcoming</button><button data-filter="completed">Completed</button></div><div class="toolbar-right"><input id="searchInput" type="search" placeholder="⌕  Search tasks"><select id="sortSelect" aria-label="Sort tasks"><option value="due">Due date</option><option value="priority">Priority</option><option value="new">Newest</option></select></div></div>
-        <div id="allTasksList" class="panel task-list large-list"></div>
-      </section>
+    <section class="page hidden" id="page-focus"><div class="page-title-row"><div><p class="eyebrow">MAKE SPACE FOR DEEP WORK</p><h1>Focus mode</h1><p class="muted">One thing at a time. Give it your attention.</p></div></div><div class="focus-layout"><section class="surface-card focus-timer-card"><div class="timer-tabs"><button class="selected" data-minutes="25">Focus 25</button><button data-minutes="5">Short break</button><button data-minutes="15">Long break</button></div><div class="timer-ring"><div><strong id="timerDisplay">25:00</strong><small id="timerLabel">FOCUS SESSION</small></div></div><p class="muted center">Choose one task and begin.</p><select id="focusTaskSelect" class="focus-task-select"><option value="">Choose a task (optional)</option></select><div class="timer-actions"><button class="primary-button" id="timerStart">Start focus</button><button class="secondary-button" id="timerReset">Reset</button></div></section><aside class="surface-card focus-tips"><p class="eyebrow">A GENTLE REMINDER</p><h2>Protect your attention.</h2><p class="muted">Silence distractions, choose one meaningful task, and take a break when your session ends.</p><div class="tip-line">✦ &nbsp; Progress over perfection.</div></aside></div></section>
 
-      <section class="page hidden" id="page-calendar">
-        <div class="page-heading"><div><p class="eyebrow">PLAN AHEAD</p><h1>Calendar</h1><p class="muted">See what’s coming up.</p></div><button class="primary-btn" id="calendarAddBtn">＋ New task</button></div>
-        <div class="calendar-layout"><section class="panel calendar-panel"><div class="calendar-head"><button class="icon-btn" id="prevMonth">‹</button><h2 id="monthTitle"></h2><button class="icon-btn" id="nextMonth">›</button></div><div class="calendar-grid" id="calendarGrid"></div></section><section class="panel selected-day-panel"><div class="panel-heading"><div><p class="eyebrow">SELECTED DATE</p><h2 id="selectedDateTitle">Today</h2></div></div><div id="selectedDateTasks" class="task-list"></div></section></div>
-      </section>
+    <section class="page hidden" id="page-goals"><div class="page-title-row"><div><p class="eyebrow">THINK LONG TERM</p><h1>Goals & milestones</h1><p class="muted">Turn meaningful ambitions into manageable steps.</p></div><button class="primary-button" id="addGoal">＋ Add goal</button></div><div id="goalsList" class="goal-grid"></div></section>
 
-      <section class="page hidden" id="page-insights">
-        <div class="page-heading"><div><p class="eyebrow">YOUR MOMENTUM</p><h1>Insights</h1><p class="muted">A simple look at your progress.</p></div></div>
-        <div class="insight-grid"><section class="panel insight-main"><h2>Completion overview</h2><p class="muted">All-time task completion</p><div class="insight-number" id="insightRate">0%</div><div class="progress-track tall"><i id="insightBar"></i></div><p class="muted" id="insightSummary">No tasks completed yet.</p></section><section class="panel"><h2>Task breakdown</h2><div class="breakdown" id="breakdown"></div></section></div>
-        <section class="panel weekly-panel"><h2>Weekly activity</h2><p class="muted">Tasks completed in the last seven days</p><div class="week-chart" id="weekChart"></div></section>
-      </section>
+    <section class="page hidden" id="page-habits"><div class="page-title-row"><div><p class="eyebrow">SMALL ACTIONS, REPEATED</p><h1>Habit tracker</h1><p class="muted">Build consistency at your own pace.</p></div><button class="primary-button" id="addHabit">＋ Add habit</button></div><div id="habitsList" class="habit-list surface-card"></div></section>
 
-      <section class="page hidden" id="page-settings">
-        <div class="page-heading"><div><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p class="muted">Make Daymark work the way you like.</p></div></div>
-        <section class="panel settings-panel">
-          <div class="setting-row"><div><strong>Appearance</strong><p class="muted">Choose light or dark mode.</p></div><select id="themeSelect"><option value="light">Light</option><option value="dark">Dark</option></select></div>
-          <div class="setting-row"><div><strong>Language</strong><p class="muted">Choose your preferred interface language.</p></div><select id="languageSelect"><option value="en">English</option><option value="bn">বাংলা</option></select></div>
-          <div class="setting-row"><div><strong>Backup your tasks</strong><p class="muted">Download a copy of your tasks as a JSON file.</p></div><button class="secondary-btn" id="backupBtn">Download backup</button></div>
-          <div class="setting-row"><div><strong>Restore tasks</strong><p class="muted">Import a Daymark JSON backup.</p></div><label class="secondary-btn file-button">Choose file<input id="restoreInput" type="file" accept=".json,application/json"></label></div>
-          <div class="setting-row"><div><strong>Privacy</strong><p class="muted">Your tasks are stored locally in this browser on this device.</p></div><span class="privacy-pill">Local storage</span></div>
-        </section>
-      </section>
-    </main>
-  </div>
+    <section class="page hidden" id="page-insights"><div class="page-title-row"><div><p class="eyebrow">YOUR MOMENTUM</p><h1>Insights</h1><p class="muted">Notice your progress and learn from your patterns.</p></div></div><div class="insight-grid"><section class="surface-card"><p class="eyebrow">ALL-TIME COMPLETION</p><div class="insight-big" id="overallRate">0%</div><div class="progress-track"><i id="overallBar"></i></div><p class="muted" id="overallSummary">No completed tasks yet.</p></section><section class="surface-card"><p class="eyebrow">TASK BREAKDOWN</p><div id="taskBreakdown" class="breakdown"></div></section></div><section class="surface-card weekly-card"><p class="eyebrow">LAST SEVEN DAYS</p><h2>Weekly activity</h2><div id="weeklyChart" class="weekly-chart"></div></section></section>
 
-  <div class="modal-backdrop hidden" id="taskModal">
-    <form class="modal" id="taskForm">
-      <div class="modal-heading"><div><p class="eyebrow">TASK DETAILS</p><h2 id="modalTitle">Create a task</h2></div><button type="button" class="icon-btn" id="closeModal">✕</button></div>
-      <label>Task title<input id="taskTitle" maxlength="200" placeholder="What needs to get done?" required></label>
-      <label>Description<textarea id="taskNotes" rows="3" maxlength="1500" placeholder="Add a few details (optional)"></textarea></label>
-      <div class="form-row"><label>Due date<input id="taskDue" type="date"></label><label>Time<input id="taskTime" type="time"></label></div>
-      <div class="form-row"><label>Priority<select id="taskPriority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label><label>Project<input id="taskProject" list="projectOptions" placeholder="Personal, Study..."><datalist id="projectOptions"></datalist></label></div>
-      <div class="modal-actions"><button type="button" class="secondary-btn" id="cancelModal">Cancel</button><button class="primary-btn" type="submit" id="saveTaskBtn">Save task</button></div>
-    </form>
-  </div>
-  <div class="toast hidden" id="toast" role="status"></div>
-  <script src="app.js" defer></script>
-</body>
-</html>
+    <section class="page hidden" id="page-profile"><div class="page-title-row"><div><p class="eyebrow">YOUR SPACE</p><h1>Profile</h1><p class="muted">A personal space for your productivity journey.</p></div></div><section class="surface-card profile-card"><div class="profile-avatar-large">D</div><h2>My Daymark</h2><p class="muted">Personal workspace</p><div class="profile-stats"><div><strong id="profileTaskTotal">0</strong><small>Total tasks</small></div><div><strong id="profileGoalsTotal">0</strong><small>Goals</small></div><div><strong id="profileHabitsTotal">0</strong><small>Habits</small></div></div><button class="secondary-button" data-view="settings">Manage preferences</button></section></section>
+
+    <section class="page hidden" id="page-settings"><div class="page-title-row"><div><p class="eyebrow">MAKE IT YOURS</p><h1>Settings</h1><p class="muted">Personalize your Daymark experience.</p></div></div><section class="surface-card settings-card"><div class="setting-row"><div><strong>Appearance</strong><small>Choose your preferred theme.</small></div><select id="themeSelect"><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="setting-row"><div><strong>Language</strong><small>Interface language preference.</small></div><select id="languageSelect"><option value="en">English</option><option value="bn">বাংলা</option></select></div><div class="setting-row"><div><strong>Export your data</strong><small>Download a local JSON backup.</small></div><button class="secondary-button" id="exportData">Export backup</button></div><div class="setting-row"><div><strong>Restore data</strong><small>Import a previous Daymark backup.</small></div><label class="secondary-button file-button">Choose file<input id="importData" type="file" accept="application/json,.json"></label></div><div class="setting-row"><div><strong>Storage</strong><small>Your data is currently saved on this device.</small></div><span class="status-pill">Local-first</span></div></section></section>
+    <footer class="app-footer">DAYMARK <span>·</span> Make every day count.</footer>
+  </main>
+</div>
+<nav class="mobile-nav" aria-label="Mobile navigation"><button class="active" data-view="home"><span>⌂</span>Home</button><button data-view="tasks"><span>☷</span>Tasks</button><button class="mobile-add" id="mobileAdd" aria-label="Add task">＋</button><button data-view="calendar"><span>▦</span>Calendar</button><button data-view="insights"><span>▥</span>Insights</button></nav>
+<div class="modal-backdrop hidden" id="taskModal"><form class="modal" id="taskForm"><div class="modal-heading"><div><p class="eyebrow">TASK DETAILS</p><h2 id="taskModalTitle">Create a task</h2></div><button type="button" class="icon-button" id="closeTaskModal">×</button></div><label>Task title<input id="taskTitle" maxlength="200" required placeholder="What needs doing?"></label><label>Notes<textarea id="taskNotes" rows="3" maxlength="1500" placeholder="Add details (optional)"></textarea></label><div class="form-row"><label>Due date<input id="taskDue" type="date"></label><label>Time<input id="taskTime" type="time"></label></div><div class="form-row"><label>Priority<select id="taskPriority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label><label>Project<input id="taskProject" maxlength="60" placeholder="Study, Personal..."></label></div><label>Repeat<select id="taskRepeat"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label><div class="modal-actions"><button type="button" class="secondary-button" id="cancelTask">Cancel</button><button class="primary-button">Save task</button></div></form></div>
+<div class="modal-backdrop hidden" id="simpleModal"><form class="modal" id="simpleForm"><div class="modal-heading"><div><p class="eyebrow" id="simpleEyebrow">PERSONAL GROWTH</p><h2 id="simpleTitle">Add item</h2></div><button type="button" class="icon-button" id="closeSimple">×</button></div><label id="simpleNameLabel">Name<input id="simpleName" maxlength="100" required></label><label id="simpleDetailLabel">Description<input id="simpleDetail" maxlength="240" placeholder="Optional"></label><label id="simpleDateLabel">Target date<input id="simpleDate" type="date"></label><div class="modal-actions"><button type="button" class="secondary-button" id="cancelSimple">Cancel</button><button class="primary-button">Save</button></div></form></div>
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js" defer></script>
+</body></html>

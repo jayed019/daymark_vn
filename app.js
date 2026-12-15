@@ -1,159 +1,45 @@
 (() => {
-  "use strict";
-  const $ = (id) => document.getElementById(id);
-  const TASK_KEY = "daymark.v2.tasks";
-  const SETTINGS_KEY = "daymark.v2.settings";
-  const state = {
-    tasks: [], view: "home", filter: "all", editingId: null,
-    month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-    selectedDate: isoDate(new Date()),
-    theme: "light", language: "en"
-  };
-  function isoDate(date) {
-    const d = new Date(date);
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-  }
-  function localDay(offset=0) { const d = new Date(); d.setDate(d.getDate()+offset); return isoDate(d); }
-  function load() {
-    try { const data = JSON.parse(localStorage.getItem(TASK_KEY) || "[]"); state.tasks = Array.isArray(data) ? data.filter(t => t && typeof t.title === "string") : []; } catch { state.tasks=[]; }
-    try { const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}"); state.theme=s.theme==="dark"?"dark":"light"; state.language=s.language==="bn"?"bn":"en"; } catch {}
-  }
-  function save() { localStorage.setItem(TASK_KEY, JSON.stringify(state.tasks)); }
-  function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify({theme:state.theme,language:state.language})); }
-  function toast(message) { const el=$("toast"); el.textContent=message; el.classList.remove("hidden"); clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.add("hidden"),2400); }
-  function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-  function dateLabel(value) { if(!value)return "No due date"; if(value===localDay())return "Today"; if(value===localDay(1))return "Tomorrow"; return new Date(value+"T00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"}); }
-  function openCount() { return state.tasks.filter(t=>!t.done).length; }
-  function completedCount() { return state.tasks.filter(t=>t.done).length; }
-  function updateTheme() { document.documentElement.dataset.theme=state.theme; $("themeSelect").value=state.theme; }
-  function setView(view) {
-    state.view=view;
-    document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
-    const page=$("page-"+view); if(page)page.classList.remove("hidden");
-    document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
-    const labels={home:"Overview",tasks:"My tasks",calendar:"Calendar",insights:"Insights",settings:"Settings"};
-    $("crumb").textContent=labels[view]||view.replace("project:","");
-    render();
-    $("sidebar").classList.remove("open");
-  }
-  function taskMarkup(task) {
-    const due = task.due ? dateLabel(task.due)+(task.time?" · "+task.time:"") : "No due date";
-    return `<div class="task-row ${task.done?"completed":""}" data-id="${escapeHtml(task.id)}">
-      <input class="task-check" type="checkbox" aria-label="Complete task" ${task.done?"checked":""}>
-      <div><div class="task-name">${escapeHtml(task.title)}</div><div class="task-meta"><span>${escapeHtml(due)}</span><span class="priority ${escapeHtml(task.priority||"medium")}">${escapeHtml((task.priority||"medium").toUpperCase())}</span>${task.project?`<span>${escapeHtml(task.project)}</span>`:""}</div>${task.notes?`<div class="task-meta">${escapeHtml(task.notes)}</div>`:""}</div>
-      <div class="task-actions"><button data-action="edit" aria-label="Edit task">Edit</button><button data-action="delete" aria-label="Delete task">×</button></div></div>`;
-  }
-  function bindTaskList(container) {
-    container.querySelectorAll(".task-row").forEach(row=>{
-      const id=row.dataset.id;
-      row.querySelector(".task-check").addEventListener("change",e=>{updateTask(id,{done:e.target.checked,completedAt:e.target.checked?Date.now():null});});
-      row.querySelector('[data-action="edit"]').addEventListener("click",()=>showTaskModal(id));
-      row.querySelector('[data-action="delete"]').addEventListener("click",()=>{state.tasks=state.tasks.filter(t=>t.id!==id);save();render();toast("Task deleted");});
-    });
-  }
-  function renderTaskList(target, tasks, empty="No tasks here yet.") {
-    target.innerHTML=tasks.length?tasks.map(taskMarkup).join(""):`<div class="empty-state">${empty}</div>`;
-    bindTaskList(target);
-  }
-  function renderHome() {
-    const total=state.tasks.length, done=completedCount(), open=total-done, rate=total?Math.round(done/total*100):0;
-    $("totalStat").textContent=total; $("doneStat").textContent=done; $("openStat").textContent=open; $("rateStat").textContent=rate+"%"; $("rateBar").style.width=rate+"%";
-    $("navOpenCount").textContent=open;
-    const today=state.tasks.filter(t=>t.due===localDay()&&!t.done);
-    const priority=[...state.tasks].filter(t=>!t.done).sort((a,b)=>({high:0,medium:1,low:2}[a.priority||"medium"]-{high:0,medium:1,low:2}[b.priority||"medium"])).slice(0,5);
-    renderTaskList($("priorityList"),priority,"Nothing urgent. Add a task when you’re ready.");
-    const todayDone=state.tasks.filter(t=>t.due===localDay()&&t.done).length, todayTotal=today.length+todayDone, pct=todayTotal?Math.round(todayDone/todayTotal*100):0;
-    $("focusRing").style.background=`conic-gradient(var(--accent) ${pct*3.6}deg,var(--line) 0deg)`;
-    $("focusPercent").textContent=pct+"%";
-    $("focusCaption").textContent=todayTotal?`${todayDone} of ${todayTotal} tasks completed today.`:"Start with one small task.";
-    $("todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"}).toUpperCase();
-  }
-  function filteredTasks() {
-    let list=[...state.tasks], q=$("searchInput").value.trim().toLowerCase();
-    if(state.filter==="today")list=list.filter(t=>t.due===localDay());
-    if(state.filter==="upcoming")list=list.filter(t=>t.due>localDay()&&!t.done);
-    if(state.filter==="completed")list=list.filter(t=>t.done);
-    if(state.view.startsWith("project:"))list=list.filter(t=>t.project===state.view.slice(8));
-    if(q)list=list.filter(t=>(t.title+" "+(t.notes||"")+" "+(t.project||"")).toLowerCase().includes(q));
-    const sort=$("sortSelect").value;
-    list.sort((a,b)=>sort==="priority"?({high:0,medium:1,low:2}[a.priority||"medium"]-{high:0,medium:1,low:2}[b.priority||"medium"]):sort==="new"?(b.created||0)-(a.created||0):(a.due||"9999").localeCompare(b.due||"9999"));
-    return list;
-  }
-  function renderTasks() { document.querySelectorAll("#taskFilters button").forEach(b=>b.classList.toggle("selected",b.dataset.filter===state.filter)); renderTaskList($("allTasksList"),filteredTasks()); }
-  function renderProjects() {
-    const projects=[...new Set(state.tasks.map(t=>t.project).filter(Boolean))].sort();
-    $("projectNav").innerHTML=projects.map(p=>`<button class="nav-item ${state.view==="project:"+p?"active":""}" data-project="${escapeHtml(p)}"><i class="project-dot"></i>${escapeHtml(p)}</button>`).join("");
-    $("projectOptions").innerHTML=projects.map(p=>`<option value="${escapeHtml(p)}">`).join("");
-    $("projectNav").querySelectorAll("[data-project]").forEach(b=>b.addEventListener("click",()=>{state.view="project:"+b.dataset.project;setView("tasks");}));
-  }
-  function renderCalendar() {
-    const y=state.month.getFullYear(),m=state.month.getMonth();
-    $("monthTitle").textContent=state.month.toLocaleDateString(undefined,{month:"long",year:"numeric"});
-    const first=new Date(y,m,1), start=(first.getDay()+6)%7, days=new Date(y,m+1,0).getDate();
-    const names=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-    let html=names.map(n=>`<div class="calendar-day-name">${n}</div>`).join("");
-    for(let i=0;i<42;i++){const num=i-start+1, valid=num>0&&num<=days, date=valid?isoDate(new Date(y,m,num)):""; const count=valid?state.tasks.filter(t=>t.due===date&&!t.done).length:0;
-      html+=`<button class="calendar-day ${valid?"":"muted-day"} ${date===state.selectedDate?"selected":""} ${date===localDay()?"today-day":""}" ${valid?`data-date="${date}"`:"disabled"}><span class="day-num">${valid?num:""}</span>${count?`<span class="day-dots">${"<i></i>".repeat(Math.min(count,3))}</span>`:""}</button>`;
-    }
-    $("calendarGrid").innerHTML=html;
-    $("calendarGrid").querySelectorAll("[data-date]").forEach(b=>b.addEventListener("click",()=>{state.selectedDate=b.dataset.date;renderCalendar();}));
-    $("selectedDateTitle").textContent=new Date(state.selectedDate+"T00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
-    renderTaskList($("selectedDateTasks"),state.tasks.filter(t=>t.due===state.selectedDate),"No tasks scheduled for this day.");
-  }
-  function renderInsights() {
-    const total=state.tasks.length,done=completedCount(),rate=total?Math.round(done/total*100):0;
-    $("insightRate").textContent=rate+"%";$("insightBar").style.width=rate+"%";$("insightSummary").textContent=`${done} completed · ${total-done} remaining · ${total} total`;
-    const groups=[["Completed",done],["In progress",total-done]];
-    $("breakdown").innerHTML=groups.map(([name,n])=>`<div class="break-row"><span>${name}</span><div class="progress-track"><i style="width:${total?n/total*100:0}%"></i></div><strong>${n}</strong></div>`).join("");
-    const dates=Array.from({length:7},(_,i)=>localDay(i-6));
-    const values=dates.map(d=>state.tasks.filter(t=>t.done&&t.completedAt&&isoDate(new Date(t.completedAt))===d).length);
-    const max=Math.max(1,...values);
-    $("weekChart").innerHTML=dates.map((d,i)=>`<div class="week-col"><div class="week-bar-wrap"><i class="week-bar" style="height:${values[i]/max*100}%"></i></div><small>${new Date(d+"T00:00").toLocaleDateString(undefined,{weekday:"short"})}</small></div>`).join("");
-  }
-  function render() {
-    renderProjects();
-    if(state.view==="home")renderHome();
-    if(state.view==="tasks")renderTasks();
-    if(state.view==="calendar")renderCalendar();
-    if(state.view==="insights")renderInsights();
-    if(state.view.startsWith("project:"))renderTasks();
-  }
-  function showTaskModal(id=null) {
-    state.editingId=id;
-    const task=id?state.tasks.find(t=>t.id===id):null;
-    $("modalTitle").textContent=task?"Edit task":"Create a task";
-    $("taskTitle").value=task?.title||"";$("taskNotes").value=task?.notes||"";
-    $("taskDue").value=task?.due||localDay();$("taskTime").value=task?.time||"";
-    $("taskPriority").value=task?.priority||"medium";$("taskProject").value=task?.project||"";
-    $("taskModal").classList.remove("hidden");$("taskTitle").focus();
-  }
-  function closeModal() { $("taskModal").classList.add("hidden");$("taskForm").reset();state.editingId=null; }
-  function updateTask(id,patch) {state.tasks=state.tasks.map(t=>t.id===id?{...t,...patch}:t);save();render();}
-  $("taskForm").addEventListener("submit",e=>{
-    e.preventDefault();const title=$("taskTitle").value.trim();if(!title)return;
-    const data={title,notes:$("taskNotes").value.trim(),due:$("taskDue").value,time:$("taskTime").value,priority:$("taskPriority").value,project:$("taskProject").value.trim()};
-    if(state.editingId){updateTask(state.editingId,data);toast("Task updated");}
-    else{state.tasks.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data,done:false,created:Date.now(),completedAt:null});save();toast("Task added");}
-    closeModal();render();
-  });
-  function backup() {const blob=new Blob([JSON.stringify({app:"Daymark",version:2,tasks:state.tasks},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`daymark-backup-${localDay()}.json`;a.click();URL.revokeObjectURL(url);}
-  async function restore(file) {try{const data=JSON.parse(await file.text());const incoming=Array.isArray(data)?data:data.tasks;if(!Array.isArray(incoming))throw new Error("Invalid");const valid=incoming.filter(t=>t&&typeof t.title==="string").map(t=>({...t,id:String(t.id||Date.now()+Math.random())}));state.tasks=valid;save();render();toast("Backup restored");}catch{toast("That backup file is not valid.");}}
-  $("addTaskBtn").onclick=$("quickAddBtn").onclick=$("calendarAddBtn").onclick=()=>showTaskModal();
-  $("closeModal").onclick=$("cancelModal").onclick=closeModal;
-  $("taskModal").addEventListener("click",e=>{if(e.target===$("taskModal"))closeModal();});
-  $("mobileMenu").onclick=()=>$("sidebar").classList.toggle("open");
-  document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
-  document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.goto)));
-  document.querySelectorAll("#taskFilters button").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;renderTasks();}));
-  $("searchInput").addEventListener("input",renderTasks);$("sortSelect").addEventListener("change",renderTasks);
-  $("prevMonth").onclick=()=>{state.month.setMonth(state.month.getMonth()-1);renderCalendar();};
-  $("nextMonth").onclick=()=>{state.month.setMonth(state.month.getMonth()+1);renderCalendar();};
-  $("themeBtn").onclick=()=>{state.theme=state.theme==="light"?"dark":"light";updateTheme();saveSettings();};
-  $("themeSelect").onchange=e=>{state.theme=e.target.value;updateTheme();saveSettings();};
-  $("languageSelect").onchange=e=>{state.language=e.target.value;saveSettings();toast(state.language==="bn"?"ভাষা সেটিং সংরক্ষিত":"Language preference saved");};
-  $("langBtn").onclick=()=>{state.language=state.language==="en"?"bn":"en";$("languageSelect").value=state.language;saveSettings();toast(state.language==="bn"?"বাংলা ভাষা নির্বাচন করা হয়েছে":"English selected");};
-  $("backupBtn").onclick=backup;$("restoreInput").onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value="";};
-  $("addProjectBtn").onclick=()=>{const p=prompt("Project name:");if(p&&p.trim()){state.tasks.push({id:"project-"+Date.now(),title:"Project: "+p.trim(),project:p.trim(),priority:"low",due:"",done:true,created:Date.now(),completedAt:Date.now()});save();render();toast("Project added");}};
-  load();updateTheme();$("languageSelect").value=state.language;render();
-  if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+'use strict';
+const $ = id => document.getElementById(id);
+const TASK_KEY='daymark.v2.tasks', SETTINGS_KEY='daymark.v2.settings', GOALS_KEY='daymark.v2.goals', HABITS_KEY='daymark.v2.habits';
+const todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const addDays=(date,n)=>{const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const safe=(s='')=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state={tasks:[],goals:[],habits:[],settings:{theme:'dark',language:'en'},view:'home',filter:'all',editing:null,month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selected:todayISO(),timer:{seconds:1500,initial:1500,running:false,interval:null},simpleType:'goal',simpleEdit:null};
+function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return v??fallback}catch{return fallback}}
+function persist(){localStorage.setItem(TASK_KEY,JSON.stringify(state.tasks));localStorage.setItem(GOALS_KEY,JSON.stringify(state.goals));localStorage.setItem(HABITS_KEY,JSON.stringify(state.habits));localStorage.setItem(SETTINGS_KEY,JSON.stringify(state.settings))}
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.add('hidden'),2300)}
+function dateLabel(d){if(!d)return 'No due date';if(d===todayISO())return 'Today';if(d===addDays(todayISO(),1))return 'Tomorrow';return new Date(d+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})}
+function openTasks(){return state.tasks.filter(t=>!t.done)}
+function completedTasks(){return state.tasks.filter(t=>t.done)}
+function applyTheme(){document.documentElement.dataset.theme=state.settings.theme;$('themeSelect').value=state.settings.theme}
+function setView(view){state.view=view;document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));const page=$('page-'+view);if(page)page.classList.remove('hidden');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));const names={home:'Overview',tasks:'My tasks',calendar:'Calendar',focus:'Focus mode',goals:'Goals',habits:'Habits',insights:'Insights',profile:'Profile',settings:'Settings'};$('pageCrumb').textContent=names[view]||'Overview';$('sidebar').classList.remove('open');render();window.scrollTo({top:0,behavior:'smooth'})}
+function taskMarkup(t){const due=t.due?dateLabel(t.due)+(t.time?' · '+safe(t.time):''):'No due date';return `<article class="task-row ${t.done?'completed':''}" data-id="${safe(t.id)}"><input class="task-check" type="checkbox" aria-label="Complete task" ${t.done?'checked':''}><div><div class="task-title">${safe(t.title)}</div><div class="task-meta"><span>${due}</span><span class="priority ${safe(t.priority||'medium')}">${safe(t.priority||'medium')}</span>${t.project?`<span>${safe(t.project)}</span>`:''}${t.repeat&&t.repeat!=='none'?`<span>↻ ${safe(t.repeat)}</span>`:''}</div>${t.notes?`<div class="task-meta">${safe(t.notes)}</div>`:''}</div><div class="task-actions"><button data-action="edit">Edit</button><button data-action="delete">Delete</button></div></article>`}
+function renderList(el,tasks,empty='Nothing here yet.'){el.innerHTML=tasks.length?tasks.map(taskMarkup).join(''):`<div class="empty-state">${empty}</div>`;el.querySelectorAll('.task-row').forEach(row=>{const id=row.dataset.id;row.querySelector('.task-check').addEventListener('change',e=>{const t=state.tasks.find(x=>x.id===id);if(t){t.done=e.target.checked;t.completedAt=t.done?Date.now():null;if(t.done&&t.repeat&&t.repeat!=='none')makeNextRepeat(t);persist();render();toast(t.done?'Task completed':'Task reopened')}});row.querySelector('[data-action="edit"]').addEventListener('click',()=>openTask(id));row.querySelector('[data-action="delete"]').addEventListener('click',()=>{if(confirm('Delete this task?')){state.tasks=state.tasks.filter(x=>x.id!==id);persist();render();toast('Task deleted')}})})}
+function makeNextRepeat(t){const next={...t,id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),done:false,created:Date.now(),completedAt:null};if(t.repeat==='daily')next.due=addDays(t.due||todayISO(),1);if(t.repeat==='weekly')next.due=addDays(t.due||todayISO(),7);if(t.repeat==='monthly'){const d=new Date((t.due||todayISO())+'T12:00:00');d.setMonth(d.getMonth()+1);next.due=todayISO.call?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:''}state.tasks.unshift(next)}
+function openTask(id=null){state.editing=id;const t=id?state.tasks.find(x=>x.id===id):null;$('taskModalTitle').textContent=t?'Edit task':'Create a task';$('taskTitle').value=t?.title||'';$('taskNotes').value=t?.notes||'';$('taskDue').value=t?.due||todayISO();$('taskTime').value=t?.time||'';$('taskPriority').value=t?.priority||'medium';$('taskProject').value=t?.project||'';$('taskRepeat').value=t?.repeat||'none';$('taskModal').classList.remove('hidden');setTimeout(()=>$('taskTitle').focus(),50)}
+function closeTask(){ $('taskModal').classList.add('hidden');$('taskForm').reset();state.editing=null }
+function saveTask(e){e.preventDefault();const title=$('taskTitle').value.trim();if(!title)return;const data={title,notes:$('taskNotes').value.trim(),due:$('taskDue').value,time:$('taskTime').value,priority:$('taskPriority').value,project:$('taskProject').value.trim(),repeat:$('taskRepeat').value};if(state.editing){Object.assign(state.tasks.find(t=>t.id===state.editing),data);toast('Task updated')}else{state.tasks.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),...data,done:false,created:Date.now(),completedAt:null});toast('Task added')}persist();closeTask();render()}
+function renderHome(){const today=state.tasks.filter(t=>t.due===todayISO()),done=today.filter(t=>t.done).length,open=today.length-done,pct=today.length?Math.round(done/today.length*100):0;$('todayCount').textContent=today.length;$('completedCount').textContent=done;$('remainingCount').textContent=open;$('dailyPercent').textContent=pct+'%';$('dailyBar').style.width=pct+'%';$('ringValue').textContent=pct+'%';$('progressRing').style.background=`conic-gradient(var(--accent) ${pct*3.6}deg,var(--surface3) 0deg)`;$('progressCaption').textContent=today.length?`${done} of ${today.length} tasks completed today.`:'Start with one small task.';$('todayDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});const h=new Date().getHours();$('greeting').textContent=(h<12?'Good morning.':h<18?'Good afternoon.':'Good evening.')+' Make today count.';const priorities=openTasks().sort((a,b)=>({high:0,medium:1,low:2}[a.priority||'medium']-{high:0,medium:1,low:2}[b.priority||'medium'])).slice(0,5);renderList($('priorityTasks'),priorities,'You are all caught up. Add a task when ready.');$('navTaskCount').textContent=openTasks().length}
+function filtered(){let list=[...state.tasks],q=$('taskSearch').value.trim().toLowerCase();if(state.filter==='today')list=list.filter(t=>t.due===todayISO());if(state.filter==='upcoming')list=list.filter(t=>t.due>todayISO()&&!t.done);if(state.filter==='completed')list=list.filter(t=>t.done);if(q)list=list.filter(t=>(t.title+' '+(t.notes||'')+' '+(t.project||'')).toLowerCase().includes(q));const sort=$('taskSort').value;list.sort((a,b)=>sort==='priority'?({high:0,medium:1,low:2}[a.priority||'medium']-{high:0,medium:1,low:2}[b.priority||'medium']):sort==='newest'?(b.created||0)-(a.created||0):(a.due||'9999').localeCompare(b.due||'9999'));return list}
+function renderTasks(){$('allCount').textContent=state.tasks.length;document.querySelectorAll('#taskFilters button').forEach(b=>b.classList.toggle('selected',b.dataset.filter===state.filter));renderList($('tasksList'),filtered(),'No tasks match this view.')}
+function renderCalendar(){const y=state.month.getFullYear(),m=state.month.getMonth(),first=new Date(y,m,1),offset=(first.getDay()+6)%7,days=new Date(y,m+1,0).getDate();$('monthTitle').textContent=state.month.toLocaleDateString(undefined,{month:'long',year:'numeric'});let html=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="calendar-day-name">${x}</div>`).join('');for(let i=0;i<42;i++){const n=i-offset+1,valid=n>0&&n<=days,d=valid?`${y}-${String(m+1).padStart(2,'0')}-${String(n).padStart(2,'0')}`:'',count=valid?state.tasks.filter(t=>t.due===d&&!t.done).length:0;html+=`<button class="calendar-day ${valid?'':'muted'} ${d===state.selected?'selected':''} ${d===todayISO()?'today':''}" ${valid?`data-date="${d}"`:'disabled'}><span class="day-number">${valid?n:''}</span>${count?`<span class="day-dots">${'<i></i>'.repeat(Math.min(count,3))}</span>`:''}</button>`}$('calendarGrid').innerHTML=html;$('calendarGrid').querySelectorAll('[data-date]').forEach(b=>b.addEventListener('click',()=>{state.selected=b.dataset.date;renderCalendar()}));$('selectedDateTitle').textContent=new Date(state.selected+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});renderList($('selectedDayTasks'),state.tasks.filter(t=>t.due===state.selected),'Nothing scheduled for this day.')}
+function renderFocusSelect(){const sel=$('focusTaskSelect'),old=sel.value;sel.innerHTML='<option value="">Choose a task (optional)</option>'+openTasks().map(t=>`<option value="${safe(t.id)}">${safe(t.title)}</option>`).join('');sel.value=old}
+function renderInsights(){const total=state.tasks.length,done=completedTasks().length,pct=total?Math.round(done/total*100):0;$('overallRate').textContent=pct+'%';$('overallBar').style.width=pct+'%';$('overallSummary').textContent=`${done} completed · ${total-done} remaining · ${total} total`;$('taskBreakdown').innerHTML=[['Completed',done],['In progress',total-done]].map(([n,v])=>`<div class="break-row"><span>${n}</span><div class="progress-track"><i style="width:${total?v/total*100:0}%"></i></div><strong>${v}</strong></div>`).join('');const dates=Array.from({length:7},(_,i)=>addDays(todayISO(),i-6)),values=dates.map(d=>state.tasks.filter(t=>t.done&&t.completedAt&&new Date(t.completedAt).toISOString().slice(0,10)===d).length),max=Math.max(1,...values);$('weeklyChart').innerHTML=dates.map((d,i)=>`<div class="week-column"><div class="week-bar-wrap"><i class="week-bar" style="height:${values[i]/max*100}%"></i></div><small>${new Date(d+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})}</small></div>`).join('')}
+function renderGoals(){const el=$('goalsList');el.innerHTML=state.goals.length?state.goals.map(g=>`<article class="surface-card goal-card"><h3>${safe(g.name)}</h3><p>${safe(g.detail||'A goal worth making time for.')}</p><div class="progress-track"><i style="width:${Math.max(0,Math.min(100,Number(g.progress)||0))}%"></i></div><div class="goal-meta"><span>${Number(g.progress)||0}% complete</span><span>${g.date?'Target '+safe(g.date):'No target date'}</span></div><div class="task-actions"><button data-goal-progress="${safe(g.id)}">Update progress</button><button data-goal-delete="${safe(g.id)}">Delete</button></div></article>`).join(''):'<div class="surface-card empty-state">Your goals will appear here. Start with one meaningful goal.</div>';el.querySelectorAll('[data-goal-progress]').forEach(b=>b.onclick=()=>{const g=state.goals.find(x=>x.id===b.dataset.goalProgress);const v=prompt('Progress percentage (0–100):',String(g.progress||0));if(v!==null&&Number.isFinite(+v)){g.progress=Math.max(0,Math.min(100,+v));persist();renderGoals()}});el.querySelectorAll('[data-goal-delete]').forEach(b=>b.onclick=()=>{if(confirm('Delete this goal?')){state.goals=state.goals.filter(g=>g.id!==b.dataset.goalDelete);persist();renderGoals()}})}
+function renderHabits(){const el=$('habitsList'),today=todayISO();el.innerHTML=state.habits.length?state.habits.map(h=>{const done=(h.doneDates||[]).includes(today);return `<div class="habit-row"><div><strong>${safe(h.name)}</strong><small>${safe(h.detail||'Build consistency one day at a time.')}</small></div><div><button class="habit-check ${done?'done':''}" data-habit-check="${safe(h.id)}">${done?'✓ Done':'＋ Check in'}</button><button class="text-button" data-habit-delete="${safe(h.id)}">Delete</button></div></div>`}).join(''):'<div class="empty-state">No habits yet. Add one small action you want to repeat.</div>';el.querySelectorAll('[data-habit-check]').forEach(b=>b.onclick=()=>{const h=state.habits.find(x=>x.id===b.dataset.habitCheck);h.doneDates=h.doneDates||[];h.doneDates.includes(today)?h.doneDates=h.doneDates.filter(d=>d!==today):h.doneDates.push(today);persist();renderHabits()});el.querySelectorAll('[data-habit-delete]').forEach(b=>b.onclick=()=>{if(confirm('Delete this habit?')){state.habits=state.habits.filter(h=>h.id!==b.dataset.habitDelete);persist();renderHabits()}})}
+function renderProfile(){$('profileTaskTotal').textContent=state.tasks.length;$('profileGoalsTotal').textContent=state.goals.length;$('profileHabitsTotal').textContent=state.habits.length}
+function render(){if(state.view==='home')renderHome();if(state.view==='tasks')renderTasks();if(state.view==='calendar')renderCalendar();if(state.view==='focus')renderFocusSelect();if(state.view==='goals')renderGoals();if(state.view==='habits')renderHabits();if(state.view==='insights')renderInsights();if(state.view==='profile')renderProfile()}
+function openSimple(type){state.simpleType=type;state.simpleEdit=null;$('simpleTitle').textContent=type==='goal'?'Add a goal':'Add a habit';$('simpleEyebrow').textContent=type==='goal'?'PERSONAL GROWTH':'DAILY ROUTINE';$('simpleNameLabel').firstChild.textContent=type==='goal'?'Goal name':'Habit name';$('simpleName').value='';$('simpleDetail').value='';$('simpleDateLabel').classList.toggle('hidden',type!=='goal');$('simpleDate').value='';$('simpleModal').classList.remove('hidden')}
+function closeSimple(){$('simpleModal').classList.add('hidden');$('simpleForm').reset()}
+function saveSimple(e){e.preventDefault();const name=$('simpleName').value.trim();if(!name)return;const detail=$('simpleDetail').value.trim();if(state.simpleType==='goal')state.goals.push({id:String(Date.now()),name,detail,date:$('simpleDate').value,progress:0,created:Date.now()});else state.habits.push({id:String(Date.now()),name,detail,doneDates:[]});persist();closeSimple();render();toast(state.simpleType==='goal'?'Goal added':'Habit added')}
+function exportData(){const blob=new Blob([JSON.stringify({app:'Daymark',version:2,tasks:state.tasks,goals:state.goals,habits:state.habits,settings:state.settings},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`daymark-backup-${todayISO()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+async function importData(file){try{const data=JSON.parse(await file.text());if(!Array.isArray(data.tasks))throw Error('invalid');if(!confirm('Restore this backup? Current Daymark V2 data will be replaced.'))return;state.tasks=data.tasks.filter(t=>t&&typeof t.title==='string');state.goals=Array.isArray(data.goals)?data.goals:[];state.habits=Array.isArray(data.habits)?data.habits:[];if(data.settings)state.settings={...state.settings,...data.settings};persist();applyTheme();render();toast('Backup restored')}catch{toast('This backup file is not valid')}}
+function updateTimer(){const m=Math.floor(state.timer.seconds/60),s=state.timer.seconds%60;$('timerDisplay').textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;const pct=1-state.timer.seconds/state.timer.initial;$('timerDisplay').parentElement.parentElement.style.background=`conic-gradient(var(--accent) ${pct*360}deg,var(--surface3) 0deg)`}
+function stopTimer(){clearInterval(state.timer.interval);state.timer.interval=null;state.timer.running=false;$('timerStart').textContent='Resume focus'}
+function startTimer(){if(state.timer.running){stopTimer();return}state.timer.running=true;$('timerStart').textContent='Pause';state.timer.interval=setInterval(()=>{if(state.timer.seconds>0){state.timer.seconds--;updateTimer()}else{stopTimer();toast('Focus session complete. Take a short break.');if('vibrate'in navigator)navigator.vibrate([150,80,150])}},1000)}
+function setTimer(min){stopTimer();state.timer.initial=min*60;state.timer.seconds=min*60;$('timerLabel').textContent=min===25?'FOCUS SESSION':min===5?'SHORT BREAK':'LONG BREAK';document.querySelectorAll('.timer-tabs button').forEach(b=>b.classList.toggle('selected',Number(b.dataset.minutes)===min));$('timerStart').textContent='Start focus';updateTimer()}
+function bind(){document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();setView(b.dataset.nav)}));$('mobileMenu').onclick=()=>$('sidebar').classList.toggle('open');$('themeToggle').onclick=()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';applyTheme();persist()};$('themeSelect').onchange=e=>{state.settings.theme=e.target.value;applyTheme();persist()};$('languageSelect').onchange=e=>{state.settings.language=e.target.value;persist();toast('Language preference saved')};$('heroAdd').onclick=$('newTaskButton').onclick=$('calendarAdd').onclick=$('mobileAdd').onclick=()=>openTask();$('closeTaskModal').onclick=$('cancelTask').onclick=closeTask;$('taskModal').addEventListener('click',e=>{if(e.target===$('taskModal'))closeTask()});$('taskForm').addEventListener('submit',saveTask);$('quickAddForm').addEventListener('submit',e=>{e.preventDefault();const title=$('quickTaskInput').value.trim();if(!title)return;state.tasks.unshift({id:String(Date.now()),title,notes:'',due:todayISO(),time:'',priority:'medium',project:'',repeat:'none',done:false,created:Date.now()});$('quickTaskInput').value='';persist();renderHome();toast('Task added')});$('taskSearch').oninput=renderTasks;$('taskSort').onchange=renderTasks;document.querySelectorAll('#taskFilters button').forEach(b=>b.onclick=()=>{state.filter=b.dataset.filter;renderTasks()});$('prevMonth').onclick=()=>{state.month.setMonth(state.month.getMonth()-1);renderCalendar()};$('nextMonth').onclick=()=>{state.month.setMonth(state.month.getMonth()+1);renderCalendar()};$('addGoal').onclick=()=>openSimple('goal');$('addHabit').onclick=()=>openSimple('habit');$('closeSimple').onclick=$('cancelSimple').onclick=closeSimple;$('simpleModal').addEventListener('click',e=>{if(e.target===$('simpleModal'))closeSimple()});$('simpleForm').addEventListener('submit',saveSimple);$('timerStart').onclick=startTimer;$('timerReset').onclick=()=>{stopTimer();state.timer.seconds=state.timer.initial;$('timerStart').textContent='Start focus';updateTimer()};document.querySelectorAll('.timer-tabs button').forEach(b=>b.onclick=()=>setTimer(Number(b.dataset.minutes)));$('exportData').onclick=exportData;$('importData').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};$('searchOpen').onclick=()=>{setView('tasks');$('taskSearch').focus()};}
+function init(){state.tasks=read(TASK_KEY,[]).filter(t=>t&&typeof t.title==='string');state.goals=read(GOALS_KEY,[]);state.habits=read(HABITS_KEY,[]);state.settings={...state.settings,...read(SETTINGS_KEY,{})};if(!['dark','light'].includes(state.settings.theme))state.settings.theme='dark';applyTheme();$('languageSelect').value=state.settings.language||'en';bind();render();updateTimer();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+init();
 })();

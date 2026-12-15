@@ -1,22 +1,28 @@
-# Daymark V2 — UI redesign starter
+# Daymark V2 — Premium UI Build
 
-A responsive, installable task-management PWA concept built with plain HTML, CSS and JavaScript.
+Mobile-first, installable PWA built with HTML, CSS and vanilla JavaScript.
 
-## Files
-- `index.html` — app structure and screens
-- `style.css` — responsive visual design
-- `app.js` — task interactions and local data handling
-- `manifest.webmanifest` — PWA metadata
-- `sw.js` — offline caching
+## Included
+- Premium Daymark-inspired UI with dark/light theme
+- Dashboard, tasks, calendar, focus timer, goals, habits, insights, profile and settings
+- Create/edit/delete/complete tasks, search, filters and sorting
+- Task priority, notes, due date/time, project and repeat settings
+- Local-first storage and JSON backup/restore
+- PWA manifest, service worker and SVG brand assets
 
-## Run locally
-Open `index.html` in a browser for a basic preview. For PWA installation and service-worker testing, serve this folder over HTTPS or localhost (for example, with GitHub Pages).
+## Data compatibility
+Existing V2 task data is preserved by retaining the localStorage key `daymark.v2.tasks` and settings key `daymark.v2.settings`. New modules use `daymark.v2.goals` and `daymark.v2.habits`. V1 keys are not read or modified.
 
-## Important data note
-To keep V1 data separate, this V2 starter stores tasks in browser `localStorage` under `daymark.v2.tasks`, and preferences under `daymark.v2.settings`. It will not read or overwrite V1's `daymark.tasks` and `daymark.settings` keys.
+## Deploy on GitHub Pages
+1. Download and extract the ZIP.
+2. Open the `daymark_v2_build` folder.
+3. Upload all files and the `assets` folder to the root of your separate V2 repository.
+4. Keep the folder structure exactly as provided.
+5. Commit changes and wait for GitHub Pages to publish.
+6. Open the V2 URL in Chrome and refresh. If the previous PWA is cached, close it and reopen after the service worker updates.
 
-## Current scope
-This is a front-end, local-first version. It does not include accounts, multi-device cloud sync, team collaboration, server-side database, or guaranteed background notifications. The language selector is a preference control; full Bengali UI translation is a later enhancement.
-
-## Deploy
-Upload the files to your V2 testing repository root. The manifest currently references `icon-192.png` and `icon-512.png`; add matching PNG files before validating PWA installability, or remove those icon entries until icons are available. Then check the GitHub Pages site and refresh/reinstall the PWA if the old cached version remains.
+## Notes
+- This build is frontend/local-first. Supabase authentication, cloud sync, server database and reliable background notifications are not included yet.
+- The focus timer works while the page is open; it is not a guaranteed background timer.
+- Repeat creates the next task when a repeated task is completed.
+- Google Fonts are optional; system fallbacks are provided.
